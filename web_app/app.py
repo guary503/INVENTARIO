@@ -173,10 +173,12 @@ def add_item(box_id):
         quantity = request.form['quantity']
         selected_tags = request.form.getlist('tag_ids') # Obtener lista de IDs de tags
         image_file = request.files.get('image')
-        image_path = None
+        filename = None # Inicializar filename a None
 
         if not name:
             flash('El nombre del ítem es requerido.', 'error')
+        elif not quantity.isdigit() or int(quantity) < 1: # Validar que la cantidad sea un número positivo
+            flash('La cantidad debe ser un número entero positivo.', 'error')
         else:
             try:
                 if image_file and image_file.filename:
@@ -187,7 +189,7 @@ def add_item(box_id):
                 
                 cursor = get_db().cursor()
                 cursor.execute('INSERT INTO items (box_id, name, description, quantity, image_path) VALUES (?, ?, ?, ?, ?)',
-                               (box_id, name, description, quantity, filename if image_file and image_file.filename else None))
+                               (box_id, name, description, int(quantity), filename)) # Convertir quantity a int
                 item_id = cursor.lastrowid
 
                 # Insertar tags
@@ -197,7 +199,12 @@ def add_item(box_id):
                 get_db().commit()
                 flash('Ítem añadido exitosamente!', 'success')
                 return redirect(url_for('box_detail', box_id=box_id))
+            except sqlite3.IntegrityError as e:
+                # Esto captura errores de unicidad u otras restricciones de DB
+                print(f"DEBUG: SQLite Integrity Error adding item: {e}") # Imprimir el error completo
+                flash(f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.', 'error')
             except Exception as e:
+                print(f"DEBUG: General Error adding item: {e}") # Imprimir el error completo
                 flash(f'Error al añadir ítem: {e}', 'error')
 
     return render_template('item_form.html', box=box, tags=tags, selected_tag_ids=selected_tag_ids)
@@ -231,6 +238,8 @@ def edit_item(item_id):
 
         if not name:
             flash('El nombre del ítem es requerido.', 'error')
+        elif not quantity.isdigit() or int(quantity) < 1: # Validar que la cantidad sea un número positivo
+            flash('La cantidad debe ser un número entero positivo.', 'error')
         else:
             try:
                 # Manejo de la imagen
@@ -255,7 +264,7 @@ def edit_item(item_id):
 
                 cursor = get_db().cursor()
                 cursor.execute('UPDATE items SET name = ?, description = ?, quantity = ?, image_path = ? WHERE id = ?',
-                               (name, description, quantity, current_image_path, item_id))
+                               (name, description, int(quantity), current_image_path, item_id))
 
                 # Actualizar tags: eliminar todos los antiguos y añadir los nuevos
                 cursor.execute('DELETE FROM item_tags WHERE item_id = ?', (item_id,))
@@ -265,7 +274,11 @@ def edit_item(item_id):
                 get_db().commit()
                 flash('Ítem actualizado exitosamente!', 'success')
                 return redirect(url_for('box_detail', box_id=item['box_id']))
+            except sqlite3.IntegrityError as e:
+                print(f"DEBUG: SQLite Integrity Error updating item: {e}") # Imprimir el error completo
+                flash(f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.', 'error')
             except Exception as e:
+                print(f"DEBUG: General Error updating item: {e}") # Imprimir el error completo
                 flash(f'Error al actualizar ítem: {e}', 'error')
 
     return render_template('item_form.html', item=item, item_id=item_id, box=box, tags=tags, selected_tag_ids=selected_tag_ids)
