@@ -400,10 +400,3 @@ def api_item_details(item_id):
     item_dict = dict(item)
     item_dict['tags'] = item_tags
     return jsonify(item_dict)
-
-
-if __name__ == '__main__':
-    # Inicializar la base de datos al iniciar la aplicación
-    with app.app_context():
-        init_db()
-    app.run(debug=True, host='0.0.0.0') # 'host=0.0.0.0' permite el acceso desde otras IPs en la red
