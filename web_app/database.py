@@ -46,10 +46,10 @@ def init_db():
             column_names = [col[1] for col in columns]
 
             if 'created_at' not in column_names:
-                print(f"DEBUG: Añadiendo columna 'created_at' a la tabla '{table_name}'...")
+                print(f"DEBUG: Añadiendo columna 'created_at' a la tabla '{table_name}' como nullable...")
                 try:
                     # Añadir la columna con un valor DEFAULT.
-                    # No se puede añadir NOT NULL con un DEFAULT no constante a una tabla con datos.
+                    # Se añade como nullable para evitar el error de NOT NULL en tablas con datos existentes.
                     cursor.execute(f"ALTER TABLE {table_name} ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP;")
                     db.commit()
                     print(f"DEBUG: Columna 'created_at' añadida a '{table_name}'.")
