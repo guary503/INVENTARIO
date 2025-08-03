@@ -1,0 +1,1 @@
+/* Contenido original de static/js/script.js */

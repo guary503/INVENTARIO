@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestionar {{ item_type }}s{% endblock %}
+
+{% block content %}
+    <h2 class="slide-up">Gestionar {{ item_type }}s</h2>
+
+    <!-- Formulario para añadir nuevo item -->
+    <article class="slide-up" style="max-width: 700px; margin: 1em auto 2em auto;">
+        <header>Añadir {{ item_type }}</header>
+        <form method="POST" action="{{ request.path }}">
+            <div class="grid">
+                <input type="text" name="name" placeholder="Nuevo nombre de {{ item_type|lower }}" required>
+                <button type="submit">Añadir</button>
+            </div>
+        </form>
+    </article>
+
+    <!-- Lista de items existentes -->
+    <div class="manage-list-container">
+        {% for item in items %}
+            <div class="manage-item" id="item-{{ item.id }}">
+                <!-- Vista normal -->
+                <div class="view-mode">
+                    <span class="item-name">{{ item.name }}</span>
+                    <div class="item-actions">
+                        <button onclick="toggleEdit('{{ item.id }}')" class="secondary">Editar</button>
+                        <form method="POST" action="{{ request.path }}?delete={{ item.id }}" onsubmit="return confirm('¿Estás seguro de que quieres eliminar \'{{ item.name }}\'?');">
+                            <button type="submit" class="delete-button">Eliminar</button>
+                        </form>
+                    </div>
+                </div>
+                <!-- Modo edición (oculto por defecto) -->
+                <div class="edit-mode" style="display: none;">
+                    <form method="POST" action="{{ request.path }}?edit={{ item.id }}" class="grid">
+                        <input type="text" name="new_name" value="{{ item.name }}" required>
+                        <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1em;">
+                            <button type="submit">Guardar</button>
+                            <button type="button" onclick="toggleEdit('{{ item.id }}')" class="secondary">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        {% else %}
+            <div class="manage-item">
+                <p>No hay {{ item_type|lower }}s para mostrar.</p>
+            </div>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleEdit(itemId) {
+    const itemDiv = document.getElementById(`item-${itemId}`);
+    const viewMode = itemDiv.querySelector('.view-mode');
+    const editMode = itemDiv.querySelector('.edit-mode');
+
+    const isEditing = viewMode.style.display === 'none';
+    
+    viewMode.style.display = isEditing ? 'flex' : 'none';
+    editMode.style.display = isEditing ? 'none' : 'block';
+
+    if (!isEditing) {
+        const input = editMode.querySelector('input[name="new_name"]');
+        input.focus();
+        input.select();
+    }
+}
+</script>
+{% endblock %}

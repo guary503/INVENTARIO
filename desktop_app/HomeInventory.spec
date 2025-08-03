@@ -1,0 +1,1 @@
+# Contenido original de AppDesktop/HomeInventory.spec
