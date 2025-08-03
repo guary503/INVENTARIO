@@ -1,20 +1,31 @@
-import sqlite3 # Importar sqlite3 para manejar IntegrityError
+import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, g, send_from_directory
 import os
 from werkzeug.utils import secure_filename
-from .database import get_db, init_db, close_db, query_db # Importa las funciones de la base de datos
+from .database import get_db, init_db, close_db, query_db
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'tu_clave_secreta_aqui' # ¡Cambia esto por una clave secreta real en producción!
+app.config['DEBUG'] = True # Asegúrate de que el modo debug esté activado para que la DB se reinicie
 
 # Calcular UPLOAD_FOLDER relativo a la raíz del proyecto
-# Este script está en web_app/, así que subimos un nivel para llegar a la raíz del proyecto
 project_root = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.dirname(project_root)
 app.config['UPLOAD_FOLDER'] = os.path.join(project_root, 'data', 'images')
 
 # Asegurarse de que la carpeta de subida de imágenes exista
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+# Asegurarse de que la base de datos se inicialice cuando la app arranca
+with app.app_context():
+    db_path = os.path.join(project_root, 'data', 'inventory.db')
+    # En modo de desarrollo, si el archivo de la base de datos existe, lo eliminamos
+    # para asegurar que los cambios de esquema se apliquen.
+    # En producción, usarías migraciones de base de datos.
+    if app.config['DEBUG'] and os.path.exists(db_path):
+        print(f"DEBUG: Eliminando archivo de base de datos existente: {db_path}")
+        os.remove(db_path)
+    init_db() # Esto recreará la base de datos si fue eliminada o si no existía
 
 # Registrar la función close_db para que se ejecute al finalizar cada solicitud
 @app.teardown_appcontext
@@ -171,29 +182,44 @@ def add_item(box_id):
         name = request.form['name']
         description = request.form['description']
         quantity = request.form['quantity']
-        selected_tags = request.form.getlist('tag_ids') # Obtener lista de IDs de tags
+        selected_tags = request.form.getlist('tag_ids')
         image_file = request.files.get('image')
-        filename = None # Inicializar filename a None
+        filename = None
+        force_add = request.form.get('force_add') == 'true' # Nuevo campo para forzar la adición
 
         if not name:
             flash('El nombre del ítem es requerido.', 'error')
-        elif not quantity.isdigit() or int(quantity) < 1: # Validar que la cantidad sea un número positivo
+        elif not quantity.isdigit() or int(quantity) < 1:
             flash('La cantidad debe ser un número entero positivo.', 'error')
         else:
+            # 1. Verificar si el ítem ya existe en cualquier caja
+            existing_item = query_db("""
+                SELECT i.id, i.name, b.name AS box_name
+                FROM items i
+                JOIN boxes b ON i.box_id = b.id
+                WHERE i.name = ?
+            """, (name,), one=True)
+
+            if existing_item and not force_add:
+                # Si el ítem existe y no se ha forzado la adición, mostrar advertencia
+                flash(f'Ya existe un ítem llamado "{name}" en la caja "{existing_item["box_name"]}". Si deseas añadirlo de todos modos, haz clic en "Añadir Ítem" de nuevo.', 'warning')
+                # Renderizar el formulario de nuevo con los datos actuales y la advertencia
+                return render_template('item_form.html', box=box, tags=tags, 
+                                       selected_tag_ids=selected_tag_ids, 
+                                       item={'name': name, 'description': description, 'quantity': quantity},
+                                       duplicate_item_name=name, duplicate_box_name=existing_item['box_name'])
+            
             try:
                 if image_file and image_file.filename:
                     filename = secure_filename(image_file.filename)
                     image_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
                     image_file.save(image_path)
-                    # Opcional: Redimensionar imagen aquí si es necesario
                 
                 cursor = get_db().cursor()
-                # No se pasa 'created_at' aquí, la base de datos lo manejará con DEFAULT CURRENT_TIMESTAMP
                 cursor.execute('INSERT INTO items (box_id, name, description, quantity, image_path) VALUES (?, ?, ?, ?, ?)',
                                (box_id, name, description, int(quantity), filename))
                 item_id = cursor.lastrowid
 
-                # Insertar tags
                 for tag_id in selected_tags:
                     cursor.execute('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', (item_id, tag_id))
                 
@@ -201,11 +227,10 @@ def add_item(box_id):
                 flash('Ítem añadido exitosamente!', 'success')
                 return redirect(url_for('box_detail', box_id=box_id))
             except sqlite3.IntegrityError as e:
-                # Esto captura errores de unicidad u otras restricciones de DB
-                print(f"DEBUG: SQLite Integrity Error adding item: {e}") # Imprimir el error completo
+                print(f"DEBUG: SQLite Integrity Error adding item: {e}")
                 flash(f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.', 'error')
             except Exception as e:
-                print(f"DEBUG: General Error adding item: {e}") # Imprimir el error completo
+                print(f"DEBUG: General Error adding item: {e}")
                 flash(f'Error al añadir ítem: {e}', 'error')
 
     return render_template('item_form.html', box=box, tags=tags, selected_tag_ids=selected_tag_ids)
@@ -218,12 +243,11 @@ def edit_item(item_id):
         return redirect(url_for('index'))
 
     box = query_db('SELECT * FROM boxes WHERE id = ?', (item['box_id']), one=True)
-    if not box: # Esto no debería pasar si la integridad referencial es correcta
+    if not box:
         flash('Caja asociada al ítem no encontrada.', 'error')
         return redirect(url_for('index'))
 
     tags = query_db('SELECT * FROM tags ORDER BY name')
-    # Obtener los IDs de los tags ya seleccionados para este ítem
     selected_tag_ids = [row['tag_id'] for row in query_db('SELECT tag_id FROM item_tags WHERE item_id = ?', (item_id,))]
 
     if request.method == 'POST':
@@ -239,20 +263,17 @@ def edit_item(item_id):
 
         if not name:
             flash('El nombre del ítem es requerido.', 'error')
-        elif not quantity.isdigit() or int(quantity) < 1: # Validar que la cantidad sea un número positivo
+        elif not quantity.isdigit() or int(quantity) < 1:
             flash('La cantidad debe ser un número entero positivo.', 'error')
         else:
             try:
-                # Manejo de la imagen
                 if remove_image and current_image_path:
-                    # Eliminar archivo de imagen existente
                     old_image_full_path = os.path.join(app.config['UPLOAD_FOLDER'], current_image_path)
                     if os.path.exists(old_image_full_path):
                         os.remove(old_image_full_path)
-                    current_image_path = None # Resetear la ruta en la DB
+                    current_image_path = None
 
                 if image_file and image_file.filename:
-                    # Si hay una nueva imagen, eliminar la antigua si existe
                     if current_image_path:
                         old_image_full_path = os.path.join(app.config['UPLOAD_FOLDER'], current_image_path)
                         if os.path.exists(old_image_full_path):
@@ -261,13 +282,12 @@ def edit_item(item_id):
                     new_image_filename = secure_filename(image_file.filename)
                     image_full_path = os.path.join(app.config['UPLOAD_FOLDER'], new_image_filename)
                     image_file.save(image_full_path)
-                    current_image_path = new_image_filename # Actualizar la ruta en la DB
+                    current_image_path = new_image_filename
 
                 cursor = get_db().cursor()
                 cursor.execute('UPDATE items SET name = ?, description = ?, quantity = ?, image_path = ? WHERE id = ?',
                                (name, description, int(quantity), current_image_path, item_id))
 
-                # Actualizar tags: eliminar todos los antiguos y añadir los nuevos
                 cursor.execute('DELETE FROM item_tags WHERE item_id = ?', (item_id,))
                 for tag_id in new_selected_tags:
                     cursor.execute('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', (item_id, tag_id))
@@ -276,10 +296,10 @@ def edit_item(item_id):
                 flash('Ítem actualizado exitosamente!', 'success')
                 return redirect(url_for('box_detail', box_id=item['box_id']))
             except sqlite3.IntegrityError as e:
-                print(f"DEBUG: SQLite Integrity Error updating item: {e}") # Imprimir el error completo
+                print(f"DEBUG: SQLite Integrity Error updating item: {e}")
                 flash(f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.', 'error')
             except Exception as e:
-                print(f"DEBUG: General Error updating item: {e}") # Imprimir el error completo
+                print(f"DEBUG: General Error updating item: {e}")
                 flash(f'Error al actualizar ítem: {e}', 'error')
 
     return render_template('item_form.html', item=item, item_id=item_id, box=box, tags=tags, selected_tag_ids=selected_tag_ids)
@@ -291,7 +311,6 @@ def delete_item(item_id):
         flash('Ítem no encontrado.', 'error')
     else:
         try:
-            # Eliminar archivo de imagen si existe
             if item['image_path']:
                 image_path = os.path.join(app.config['UPLOAD_FOLDER'], item['image_path'])
                 if os.path.exists(image_path):
@@ -394,7 +413,6 @@ def manage_tags():
 
 @app.route('/uploads/<filename>')
 def uploaded_file(filename):
-    # Sirve el archivo directamente desde la carpeta de subida
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
 # API Endpoints para el modal

@@ -6,7 +6,7 @@
     <h2>{% if item_id %}Editar Ítem{% else %}Añadir Nuevo Ítem{% endif %}</h2>
     <p>Añadiendo/Editando ítem en la caja: <strong>{{ box.name }}</strong></p>
 
-    <form method="POST" enctype="multipart/form-data"> {# Importante: enctype para subir archivos #}
+    <form method="POST" enctype="multipart/form-data" id="item-form"> {# Añadido ID al formulario #}
         <label for="name">Nombre del Ítem *</label>
         <input type="text" id="name" name="name" value="{{ item.name if item else '' }}" required>
 
@@ -46,11 +46,23 @@
 
         <input type="file" id="image" name="image" accept="image/*" capture="environment">
 
+        {# Campo oculto para indicar que se fuerza la adición #}
+        <input type="hidden" name="force_add" id="force_add" value="false">
+
         <div class="form-actions">
-            <button type="submit">{% if item_id %}Guardar Cambios{% else %}Añadir Ítem{% endif %}</button>
+            <button type="submit" id="submit-button">{% if item_id %}Guardar Cambios{% else %}Añadir Ítem{% endif %}</button>
             <a href="{{ url_for('box_detail', box_id=box.id) }}" role="button" class="secondary">Cancelar</a>
         </div>
     </form>
+
+    {# Mostrar advertencia de duplicado si existe #}
+    {% if duplicate_item_name %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            showToast(`Ya existe un ítem llamado "{{ duplicate_item_name }}" en la caja "{{ duplicate_box_name }}". Haz clic en "Añadir Ítem" de nuevo para confirmar.`, 'warning');
+        });
+    </script>
+    {% endif %}
 
 {% endblock %}
 
@@ -112,5 +124,27 @@ function initializeCamera() {
     }
 }
 document.addEventListener('DOMContentLoaded', initializeCamera);
+
+// Lógica para manejar la confirmación de duplicados en el frontend
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('item-form');
+    const submitButton = document.getElementById('submit-button');
+    const forceAddInput = document.getElementById('force_add');
+
+    // Si ya hay un mensaje de advertencia de duplicado (viene del backend)
+    // significa que el usuario ya intentó añadirlo una vez.
+    // Al hacer clic de nuevo, se debe forzar la adición.
+    {% if duplicate_item_name %}
+        let firstAttempt = true; // Bandera para controlar el primer clic después de la advertencia
+        submitButton.addEventListener('click', function(event) {
+            if (firstAttempt) {
+                event.preventDefault(); // Prevenir el envío inicial
+                forceAddInput.value = 'true'; // Establecer la bandera para forzar
+                form.submit(); // Enviar el formulario de nuevo
+                firstAttempt = false; // Desactivar para futuros clics (aunque el formulario se enviará)
+            }
+        });
+    {% endif %}
+});
 </script>
 {% endblock %}
