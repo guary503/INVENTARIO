@@ -181,8 +181,13 @@ def add_item(box_id):
         force_add = request.form.get('force_add') == 'true'
 
         if not name:
+            # Si es una solicitud AJAX, devolver JSON
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return jsonify({'error': 'El nombre del ítem es requerido.'}), 400
             flash('El nombre del ítem es requerido.', 'error')
         elif not quantity.isdigit() or int(quantity) < 1:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return jsonify({'error': 'La cantidad debe ser un número entero positivo.'}), 400
             flash('La cantidad debe ser un número entero positivo.', 'error')
         else:
             # 1. Verificar si el ítem ya existe en cualquier caja
@@ -194,11 +199,12 @@ def add_item(box_id):
             """, (name,), one=True)
 
             if existing_item and not force_add:
-                flash(f'Ya existe un ítem llamado "{name}" en la caja "{existing_item["box_name"]}". Si deseas añadirlo de todos modos, haz clic en "Añadir Ítem" de nuevo.', 'warning')
-                return render_template('item_form.html', box=box, tags=tags, 
-                                       selected_tag_ids=selected_tag_ids, 
-                                       item={'name': name, 'description': description, 'quantity': quantity},
-                                       duplicate_item_name=name, duplicate_box_name=existing_item['box_name'])
+                # Si el ítem existe y no se ha forzado la adición, devolver JSON para el modal
+                return jsonify({
+                    'duplicate_found': True,
+                    'item_name': name,
+                    'existing_box_name': existing_item['box_name']
+                })
             
             try:
                 if image_file and image_file.filename:
@@ -216,13 +222,20 @@ def add_item(box_id):
                 
                 get_db().commit()
                 flash('Ítem añadido exitosamente!', 'success')
+                # Si es una solicitud AJAX, devolver JSON de éxito
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return jsonify({'success': True, 'redirect_url': url_for('box_detail', box_id=box_id)})
                 return redirect(url_for('box_detail', box_id=box_id))
             except sqlite3.IntegrityError as e:
-                print(f"DEBUG: SQLite Integrity Error adding item: {e}")
-                flash(f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.', 'error')
+                error_message = f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return jsonify({'error': error_message}), 500
+                flash(error_message, 'error')
             except Exception as e:
-                print(f"DEBUG: General Error adding item: {e}")
-                flash(f'Error al añadir ítem: {e}', 'error')
+                error_message = f'Error al añadir ítem: {e}'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return jsonify({'error': error_message}), 500
+                flash(error_message, 'error')
 
     return render_template('item_form.html', box=box, tags=tags, selected_tag_ids=selected_tag_ids)
 

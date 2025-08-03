@@ -55,14 +55,13 @@
         </div>
     </form>
 
-    {# Mostrar advertencia de duplicado si existe #}
-    {% if duplicate_item_name %}
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            showToast(`Ya existe un ítem llamado "{{ duplicate_item_name }}" en la caja "{{ duplicate_box_name }}". Haz clic en "Añadir Ítem" de nuevo para confirmar.`, 'warning');
-        });
-    </script>
-    {% endif %}
+    <!-- Modal para advertencia de duplicado -->
+    <div id="duplicate-modal-overlay" style="display:none;position:fixed;z-index:1000;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.45);backdrop-filter:blur(2px);align-items:center;justify-content:center;transition:opacity 0.3s;">
+      <div id="duplicate-modal-content" style="background:var(--card-bg);color:var(--text);border-radius:18px;max-width:95vw;width:95vw;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,0.25);padding:2em 1.5em 1.5em 1.5em;position:relative;transform:scale(0.95) translateY(40px);opacity:0;transition:all 0.3s;">
+        <button id="duplicate-modal-close" style="position:absolute;top:1em;right:1em;background:none;border:none;font-size:2em;line-height:1;color:var(--text);cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;z-index:10;">&times;</button>
+        <div id="duplicate-modal-body"></div>
+      </div>
+    </div>
 
 {% endblock %}
 
@@ -125,26 +124,85 @@ function initializeCamera() {
 }
 document.addEventListener('DOMContentLoaded', initializeCamera);
 
-// Lógica para manejar la confirmación de duplicados en el frontend
+// Lógica para el modal de advertencia de duplicados
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('item-form');
-    const submitButton = document.getElementById('submit-button');
     const forceAddInput = document.getElementById('force_add');
+    const duplicateModalOverlay = document.getElementById('duplicate-modal-overlay');
+    const duplicateModalContent = document.getElementById('duplicate-modal-content');
+    const duplicateModalBody = document.getElementById('duplicate-modal-body');
+    const duplicateModalClose = document.getElementById('duplicate-modal-close');
 
-    // Si ya hay un mensaje de advertencia de duplicado (viene del backend)
-    // significa que el usuario ya intentó añadirlo una vez.
-    // Al hacer clic de nuevo, se debe forzar la adición.
-    {% if duplicate_item_name %}
-        let firstAttempt = true; // Bandera para controlar el primer clic después de la advertencia
-        submitButton.addEventListener('click', function(event) {
-            if (firstAttempt) {
-                event.preventDefault(); // Prevenir el envío inicial
-                forceAddInput.value = 'true'; // Establecer la bandera para forzar
-                form.submit(); // Enviar el formulario de nuevo
-                firstAttempt = false; // Desactivar para futuros clics (aunque el formulario se enviará)
+    function showDuplicateModal(itemName, existingBoxName) {
+        duplicateModalBody.innerHTML = `
+            <h3 style="margin-bottom:0.5em;">Ítem Duplicado</h3>
+            <p>Ya existe un ítem llamado "<strong>${itemName}</strong>" en la caja "<strong>${existingBoxName}</strong>".</p>
+            <p>¿Deseas añadirlo de todos modos?</p>
+            <div class="form-actions" style="justify-content: center;">
+                <button type="button" id="confirm-add-button">Sí, Añadir</button>
+                <button type="button" id="cancel-add-button" class="secondary">Cancelar</button>
+            </div>
+        `;
+        duplicateModalOverlay.style.display = 'flex';
+        setTimeout(() => {
+            duplicateModalContent.style.opacity = '1';
+            duplicateModalContent.style.transform = 'scale(1) translateY(0)';
+        }, 10);
+
+        document.getElementById('confirm-add-button').onclick = function() {
+            forceAddInput.value = 'true';
+            form.submit(); // Re-enviar el formulario con force_add=true
+            closeDuplicateModal();
+        };
+        document.getElementById('cancel-add-button').onclick = closeDuplicateModal;
+    }
+
+    function closeDuplicateModal() {
+        duplicateModalContent.style.opacity = '0';
+        duplicateModalContent.style.transform = 'scale(0.95) translateY(40px)';
+        setTimeout(() => { duplicateModalOverlay.style.display = 'none'; }, 300);
+    }
+
+    duplicateModalClose.onclick = closeDuplicateModal;
+    duplicateModalOverlay.onclick = function(e) { if(e.target === this) closeDuplicateModal(); };
+
+    form.addEventListener('submit', async function(event) {
+        event.preventDefault(); // Prevenir el envío normal del formulario
+
+        const formData = new FormData(form);
+        
+        // Añadir un encabezado para indicar que es una solicitud AJAX
+        const headers = new Headers();
+        headers.append('X-Requested-With', 'XMLHttpRequest');
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: formData,
+                headers: headers
+            });
+
+            const data = await response.json();
+
+            if (data.duplicate_found) {
+                showDuplicateModal(data.item_name, data.existing_box_name);
+            } else if (data.success) {
+                showToast('Ítem añadido exitosamente!', 'success');
+                window.location.href = data.redirect_url; // Redirigir después del éxito
+            } else if (data.error) {
+                showToast(data.error, 'error');
+            } else {
+                // Si no es JSON o no tiene las propiedades esperadas, dejar que el navegador maneje la respuesta
+                // Esto puede ocurrir si Flask redirige o renderiza una página completa en caso de error no manejado por AJAX
+                form.submit(); 
             }
-        });
-    {% endif %}
+        } catch (error) {
+            console.error('Error en la solicitud AJAX:', error);
+            showToast('Error de conexión o del servidor.', 'error');
+            // En caso de error de red, podrías querer permitir el envío normal como fallback
+            // o mostrar un mensaje de error más específico.
+        }
+    });
 });
 </script>
 {% endblock %}

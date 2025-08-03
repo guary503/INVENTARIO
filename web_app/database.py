@@ -48,17 +48,13 @@ def init_db():
             if 'created_at' not in column_names:
                 print(f"DEBUG: Añadiendo columna 'created_at' a la tabla '{table_name}'...")
                 try:
-                    # SQLite permite añadir columnas NOT NULL si se proporciona un valor DEFAULT
-                    # para las filas existentes. CURRENT_TIMESTAMP es perfecto para esto.
-                    cursor.execute(f"ALTER TABLE {table_name} ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL;")
+                    # Añadir la columna con un valor DEFAULT.
+                    # No se puede añadir NOT NULL con un DEFAULT no constante a una tabla con datos.
+                    cursor.execute(f"ALTER TABLE {table_name} ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP;")
                     db.commit()
                     print(f"DEBUG: Columna 'created_at' añadida a '{table_name}'.")
                 except sqlite3.Error as e:
                     print(f"ERROR: No se pudo añadir 'created_at' a '{table_name}': {e}")
-                    # Si falla, podría ser por datos existentes que no cumplen la restricción
-                    # En un entorno de producción, esto requeriría una estrategia de migración más robusta.
-                    # Para este caso, si falla, la aplicación podría seguir funcionando pero con errores
-                    # si se intenta insertar sin el campo.
                     pass # Continuar aunque falle la migración de una tabla
 
 def query_db(query, args=(), one=False):
