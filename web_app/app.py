@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, g
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, g, send_from_directory
 import os
 from werkzeug.utils import secure_filename
 from .database import get_db, init_db, close_db, query_db # Importa las funciones de la base de datos
@@ -376,7 +376,8 @@ def manage_tags():
 
 @app.route('/uploads/<filename>')
 def uploaded_file(filename):
-    return redirect(url_for('static', filename='data/images/' + filename))
+    # Sirve el archivo directamente desde la carpeta de subida
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
 # API Endpoints para el modal
 @app.route('/api/box_summary/<int:box_id>')
