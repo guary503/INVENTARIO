@@ -81,7 +81,8 @@ def add_box():
                 get_db().commit()
                 flash('Caja añadida exitosamente!', 'success')
                 return redirect(url_for('index'))
-            except sqlite3.IntegrityError:
+            except sqlite3.IntegrityError as e:
+                print(f"DEBUG: SQLite Integrity Error adding box: {e}") # Añadido para depuración
                 flash('Error: Ya existe una caja con ese nombre.', 'error')
             except Exception as e:
                 flash(f'Error al añadir caja: {e}', 'error')
