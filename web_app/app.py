@@ -6,7 +6,7 @@ from .database import get_db, init_db, close_db, query_db
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'tu_clave_secreta_aqui' # ¡Cambia esto por una clave secreta real en producción!
-# app.config['DEBUG'] = True # No es necesario forzar el modo debug aquí, se puede configurar externamente si se desea
+app.config['DEBUG'] = True # Activado para depuración. ¡Desactívalo en producción!
 
 # Calcular UPLOAD_FOLDER relativo a la raíz del proyecto
 project_root = os.path.dirname(os.path.abspath(__file__))
@@ -219,7 +219,8 @@ def add_item(box_id):
                 item_id = cursor.lastrowid
 
                 for tag_id in selected_tags:
-                    cursor.execute('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', (item_id, tag_id))
+                    # CORRECCIÓN: Convertir tag_id a entero
+                    cursor.execute('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', (item_id, int(tag_id)))
                 
                 get_db().commit()
                 flash('Ítem añadido exitosamente!', 'success')
@@ -296,7 +297,8 @@ def edit_item(item_id):
 
                 cursor.execute('DELETE FROM item_tags WHERE item_id = ?', (item_id,))
                 for tag_id in new_selected_tags:
-                    cursor.execute('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', (item_id, tag_id))
+                    # CORRECCIÓN: Convertir tag_id a entero
+                    cursor.execute('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', (item_id, int(tag_id)))
                 
                 get_db().commit()
                 flash('Ítem actualizado exitosamente!', 'success')
