@@ -6,7 +6,7 @@ from .database import get_db, init_db, close_db, query_db
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'tu_clave_secreta_aqui' # ¡Cambia esto por una clave secreta real en producción!
-app.config['DEBUG'] = True # Asegúrate de que el modo debug esté activado para que la DB se reinicie
+# app.config['DEBUG'] = True # No es necesario forzar el modo debug aquí, se puede configurar externamente si se desea
 
 # Calcular UPLOAD_FOLDER relativo a la raíz del proyecto
 project_root = os.path.dirname(os.path.abspath(__file__))
@@ -18,14 +18,7 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 # Asegurarse de que la base de datos se inicialice cuando la app arranca
 with app.app_context():
-    db_path = os.path.join(project_root, 'data', 'inventory.db')
-    # En modo de desarrollo, si el archivo de la base de datos existe, lo eliminamos
-    # para asegurar que los cambios de esquema se apliquen.
-    # En producción, usarías migraciones de base de datos.
-    if app.config['DEBUG'] and os.path.exists(db_path):
-        print(f"DEBUG: Eliminando archivo de base de datos existente: {db_path}")
-        os.remove(db_path)
-    init_db() # Esto recreará la base de datos si fue eliminada o si no existía
+    init_db() # Esto ahora manejará las migraciones internamente
 
 # Registrar la función close_db para que se ejecute al finalizar cada solicitud
 @app.teardown_appcontext
@@ -185,7 +178,7 @@ def add_item(box_id):
         selected_tags = request.form.getlist('tag_ids')
         image_file = request.files.get('image')
         filename = None
-        force_add = request.form.get('force_add') == 'true' # Nuevo campo para forzar la adición
+        force_add = request.form.get('force_add') == 'true'
 
         if not name:
             flash('El nombre del ítem es requerido.', 'error')
@@ -201,9 +194,7 @@ def add_item(box_id):
             """, (name,), one=True)
 
             if existing_item and not force_add:
-                # Si el ítem existe y no se ha forzado la adición, mostrar advertencia
                 flash(f'Ya existe un ítem llamado "{name}" en la caja "{existing_item["box_name"]}". Si deseas añadirlo de todos modos, haz clic en "Añadir Ítem" de nuevo.', 'warning')
-                # Renderizar el formulario de nuevo con los datos actuales y la advertencia
                 return render_template('item_form.html', box=box, tags=tags, 
                                        selected_tag_ids=selected_tag_ids, 
                                        item={'name': name, 'description': description, 'quantity': quantity},
