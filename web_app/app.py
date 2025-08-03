@@ -188,8 +188,9 @@ def add_item(box_id):
                     # Opcional: Redimensionar imagen aquí si es necesario
                 
                 cursor = get_db().cursor()
+                # No se pasa 'created_at' aquí, la base de datos lo manejará con DEFAULT CURRENT_TIMESTAMP
                 cursor.execute('INSERT INTO items (box_id, name, description, quantity, image_path) VALUES (?, ?, ?, ?, ?)',
-                               (box_id, name, description, int(quantity), filename)) # Convertir quantity a int
+                               (box_id, name, description, int(quantity), filename))
                 item_id = cursor.lastrowid
 
                 # Insertar tags

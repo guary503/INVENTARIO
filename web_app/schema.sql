@@ -1,28 +1,16 @@
--- Esquema de la base de datos para el Gestor de Inventario del Hogar
--- Compatible con SQLite
-
-DROP TABLE IF EXISTS item_tags;
-DROP TABLE IF EXISTS items;
 DROP TABLE IF EXISTS boxes;
-DROP TABLE IF EXISTS tags;
+DROP TABLE IF EXISTS items;
 DROP TABLE IF EXISTS locations;
-
-CREATE TABLE locations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE tags (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE
-);
+DROP TABLE IF EXISTS tags;
+DROP TABLE IF EXISTS item_tags;
 
 CREATE TABLE boxes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
+    name TEXT NOT NULL UNIQUE,
     description TEXT,
     location_id INTEGER,
-    location_text TEXT, -- Para ubicaciones personalizadas no en la tabla 'locations'
+    location_text TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
     FOREIGN KEY (location_id) REFERENCES locations (id) ON DELETE SET NULL
 );
 
@@ -31,9 +19,22 @@ CREATE TABLE items (
     box_id INTEGER NOT NULL,
     name TEXT NOT NULL,
     description TEXT,
-    quantity INTEGER DEFAULT 1,
+    quantity INTEGER NOT NULL DEFAULT 1,
     image_path TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
     FOREIGN KEY (box_id) REFERENCES boxes (id) ON DELETE CASCADE
+);
+
+CREATE TABLE locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE TABLE tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 CREATE TABLE item_tags (
