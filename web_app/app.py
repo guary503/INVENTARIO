@@ -1,3 +1,4 @@
+import sqlite3 # Importar sqlite3 para manejar IntegrityError
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, g, send_from_directory
 import os
 from werkzeug.utils import secure_filename
@@ -41,8 +42,11 @@ def index():
         params.extend([f'%{search_query}%', f'%{search_query}%', f'%{search_query}%', f'%{search_query}%', f'%{search_query}%'])
 
     if selected_location:
-        query += " AND (b.location_id = ? OR b.location_text = (SELECT name FROM locations WHERE id = ?))"
-        params.extend([selected_location, selected_location])
+        # Si se selecciona una ubicación, filtrar solo por su ID
+        query += " AND b.location_id = ?"
+        params.append(selected_location)
+
+    query += " ORDER BY b.name" # Añadir ordenación por nombre
 
     boxes = query_db(query, params)
     locations = query_db('SELECT * FROM locations ORDER BY name')
