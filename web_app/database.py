@@ -1,60 +1,47 @@
 import sqlite3
+import os
+from flask import current_app, g
 
-DATABASE = 'data/inventory.db' # Ruta relativa a la raíz del proyecto
+# Obtener la ruta absoluta al directorio que contiene este script (web_app/)
+current_script_dir = os.path.dirname(os.path.abspath(__file__))
+# Subir un nivel para llegar a la raíz del proyecto
+project_root_dir = os.path.dirname(current_script_dir)
+# Construir la ruta al archivo de la base de datos dentro de la carpeta 'data' en la raíz
+DATABASE_PATH = os.path.join(project_root_dir, 'data', 'inventory.db')
 
-def get_db_connection():
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
-    return conn
+def get_db():
+    if 'db' not in g:
+        g.db = sqlite3.connect(
+            DATABASE_PATH,
+            detect_types=sqlite3.PARSE_DECLTYPES
+        )
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+def close_db(e=None):
+    db = g.pop('db', None)
+    if db is not None:
+        db.close()
 
 def init_db():
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS boxes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            description TEXT,
-            location_id INTEGER,
-            location_text TEXT,
-            FOREIGN KEY (location_id) REFERENCES locations(id)
-        )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            box_id INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            description TEXT,
-            quantity INTEGER DEFAULT 1,
-            image_path TEXT,
-            FOREIGN KEY (box_id) REFERENCES boxes(id) ON DELETE CASCADE
-        )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS locations (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE
-        )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS tags (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE
-        )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS item_tags (
-            item_id INTEGER NOT NULL,
-            tag_id INTEGER NOT NULL,
-            PRIMARY KEY (item_id, tag_id),
-            FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE,
-            FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
-        )
-    ''')
-    conn.commit()
-    conn.close()
+    # Asegurarse de que el directorio 'data' exista
+    data_dir = os.path.dirname(DATABASE_PATH)
+    if not os.path.exists(data_dir):
+        os.makedirs(data_dir)
+    
+    # Asegurarse de que el directorio 'images' dentro de 'data' exista
+    images_dir = os.path.join(data_dir, 'images')
+    if not os.path.exists(images_dir):
+        os.makedirs(images_dir)
 
-if __name__ == '__main__':
-    init_db()
-    print("Base de datos inicializada en", DATABASE)
+    db = get_db()
+    with current_app.open_resource('schema.sql', mode='r') as f:
+        db.executescript(f.read())
+
+def query_db(query, args=(), one=False):
+    cur = get_db().execute(query, args)
+    rv = cur.fetchall()
+    cur.close()
+    return (rv[0] if rv else None) if one else rv
+
+# No es necesario registrar close_db aquí, se hará en app.py
