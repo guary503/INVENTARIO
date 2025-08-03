@@ -119,8 +119,8 @@ Array.from(document.querySelectorAll('.box-item[data-item-id]')).forEach(item =>
         
         if(data.tags && data.tags.length) {
           html += `<div style='margin-bottom:0.5em;'><strong>Etiquetas:</strong> `;
-          data.tags.forEach(tag => {
-            html += `<span onclick="filterByTag(${tag.id})" style='background:var(--primary);color:#fff;padding:0.2em 0.6em;border-radius:12px;font-size:0.9em;margin-right:0.3em;cursor:pointer;'>${tag.name}</span>`;
+          data.tags.forEach(t => { // Corregido: usar 't' en lugar de 'tag'
+            html += `<span onclick="filterByTag(${t.id})" style='background:var(--primary);color:#fff;padding:0.2em 0.6em;border-radius:12px;font-size:0.9em;margin-right:0.3em;cursor:pointer;'>${t.name}</span>`; // Corregido: usar 't.name'
           });
           html += `</div>`;
         }

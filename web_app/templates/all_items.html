@@ -127,10 +127,16 @@ Array.from(document.querySelectorAll('.box-item[data-item-id]')).forEach(item =>
         }
         html += `<p style='margin-bottom:0.5em;'>${data.description || '<span style=\'color:#b0b8c1\'>Sin descripción</span>'}</p>`;
         if(data.tags && data.tags.length) {
-          html += `<div style='margin-bottom:0.5em;'><strong>Etiquetas:</strong> ` + data.tags.map(t => `<span style='background:var(--primary);color:#fff;padding:0.2em 0.6em;border-radius:12px;font-size:0.9em;margin-right:0.3em;'>${t}</span>`).join('') + `</div>`;
+          html += `<div style='margin-bottom:0.5em;'><strong>Etiquetas:</strong> ` + data.tags.map(t => `<span onclick="filterByTag(${t.id})" style='background:var(--primary);color:#fff;padding:0.2em 0.6em;border-radius:12px;font-size:0.9em;margin-right:0.3em;cursor:pointer;'>${t.name}</span>`).join('') + `</div>`; // Corregido: usar 't.id' y 't.name'
         }
-        if(data.location) {
-          html += `<div style='margin-bottom:0.5em;'><strong>Ubicación:</strong> <span style='color:var(--primary);'>${data.location}</span></div>`;
+        if(data.location_name) {
+          html += `<div style='margin-bottom:0.5em;'><strong>Ubicación:</strong> `;
+          if (data.location_id) {
+            html += `<span onclick="filterByLocation(${data.location_id})" style='color:var(--primary);cursor:pointer;'>${data.location_name}</span>`;
+          } else {
+            html += `<span style='color:var(--primary);'>${data.location_name}</span>`;
+          }
+          html += `</div>`;
         }
         // Añadir botón para ir a la caja del ítem
         if(data.box_id) {
