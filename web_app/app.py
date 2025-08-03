@@ -269,8 +269,12 @@ def edit_item(item_id):
         new_image_filename = None
 
         if not name:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return jsonify({'error': 'El nombre del ítem es requerido.'}), 400
             flash('El nombre del ítem es requerido.', 'error')
         elif not quantity.isdigit() or int(quantity) < 1:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return jsonify({'error': 'La cantidad debe ser un número entero positivo.'}), 400
             flash('La cantidad debe ser un número entero positivo.', 'error')
         else:
             try:
@@ -302,13 +306,22 @@ def edit_item(item_id):
                 
                 get_db().commit()
                 flash('Ítem actualizado exitosamente!', 'success')
+                # AÑADIDO: Si es una solicitud AJAX, devolver JSON de éxito
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return jsonify({'success': True, 'redirect_url': url_for('box_detail', box_id=item['box_id'])})
                 return redirect(url_for('box_detail', box_id=item['box_id']))
             except sqlite3.IntegrityError as e:
                 print(f"DEBUG: SQLite Integrity Error updating item: {e}")
-                flash(f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.', 'error')
+                error_message = f'Error de base de datos: {e}. Asegúrate de que el nombre del ítem sea único si es una restricción.'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return jsonify({'error': error_message}), 500
+                flash(error_message, 'error')
             except Exception as e:
                 print(f"DEBUG: General Error updating item: {e}")
-                flash(f'Error al actualizar ítem: {e}', 'error')
+                error_message = f'Error al actualizar ítem: {e}'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return jsonify({'error': error_message}), 500
+                flash(error_message, 'error')
 
     return render_template('item_form.html', item=item, item_id=item_id, box=box, tags=tags, selected_tag_ids=selected_tag_ids)
 
@@ -442,6 +455,52 @@ def api_add_tag():
         return jsonify({'error': 'Ya existe una etiqueta con ese nombre.'}), 409 # 409 Conflict
     except Exception as e:
         return jsonify({'error': f'Error interno del servidor: {e}'}), 500
+
+# NUEVA RUTA: Listar todos los ítems
+@app.route('/all_items')
+def all_items():
+    search_query = request.args.get('search', '')
+    selected_location = request.args.get('location', '')
+    selected_tag = request.args.get('tag', '')
+    current_view = request.args.get('view', 'grid') # Default view is 'grid'
+
+    query = """
+        SELECT i.id, i.name, i.description, i.quantity, i.image_path, i.box_id,
+               b.name AS box_name, COALESCE(l.name, b.location_text) AS location_name
+        FROM items i
+        JOIN boxes b ON i.box_id = b.id
+        LEFT JOIN locations l ON b.location_id = l.id
+        WHERE 1=1
+    """
+    params = []
+
+    if search_query:
+        query += " AND (i.name LIKE ? OR i.description LIKE ? OR b.name LIKE ? OR COALESCE(l.name, b.location_text) LIKE ? OR i.id IN (SELECT item_id FROM item_tags WHERE tag_id IN (SELECT id FROM tags WHERE name LIKE ?)))"
+        params.extend([f'%{search_query}%', f'%{search_query}%', f'%{search_query}%', f'%{search_query}%', f'%{search_query}%'])
+
+    if selected_location:
+        query += " AND (b.location_id = ? OR (b.location_id IS NULL AND b.location_text = (SELECT name FROM locations WHERE id = ?)))"
+        params.extend([selected_location, selected_location]) # Usar el ID de la ubicación
+    
+    if selected_tag:
+        query += " AND i.id IN (SELECT item_id FROM item_tags WHERE tag_id = ?)"
+        params.append(selected_tag)
+
+    query += " ORDER BY i.name"
+
+    items = query_db(query, params)
+    locations = query_db('SELECT * FROM locations ORDER BY name')
+    tags = query_db('SELECT * FROM tags ORDER BY name')
+
+    # Para cada ítem, obtener sus etiquetas
+    for item in items:
+        item_tags = query_db('SELECT t.name FROM tags t JOIN item_tags it ON t.id = it.tag_id WHERE it.item_id = ?', (item['id'],))
+        item['tags_list'] = [t['name'] for t in item_tags]
+
+    return render_template('all_items.html', items=items, locations=locations, tags=tags,
+                           selected_location=int(selected_location) if selected_location else '',
+                           selected_tag=int(selected_tag) if selected_tag else '',
+                           search_query=search_query, current_view=current_view)
 
 
 @app.route('/uploads/<filename>')

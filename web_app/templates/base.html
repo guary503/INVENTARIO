@@ -244,7 +244,7 @@
             text-decoration: none;
             display: inline-block;
             color: #fff !important;
-            box-shadow: 0 2px 8px rgba(33,150,243,0.10);
+            box-shadow: 0 2px 8px rgba(33,150,243,0.08);
             margin-right: 0.1em;
             transition: background 0.2s, color 0.2s, box-shadow 0.2s;
         }
@@ -263,7 +263,7 @@
         .location-chip {
             background: linear-gradient(90deg, #43cea2 0%, #185a9d 100%);
         }
-        .location-chip:hover {
+    .location-chip:hover {
             background: linear-gradient(90deg, #185a9d 0%, #43cea2 100%);
         }
         .tag-chip {
@@ -271,6 +271,12 @@
         }
         .tag-chip:hover {
             background: linear-gradient(90deg, #dd2476 0%, #ff512f 100%);
+        }
+        .all-items-chip {
+            background: linear-gradient(90deg, #FFC107, #FF9800); /* Amarillo/Naranja */
+        }
+        .all-items-chip:hover {
+            background: linear-gradient(90deg, #FF9800, #FFC107);
         }
     </style>
     <!-- Ejemplo usando Pico.css (añade esto o tu CSS preferido) -->
@@ -289,6 +295,7 @@
             </ul>
             <ul style="display: flex; align-items: center; gap: 1em; flex-wrap: wrap; justify-content: center;">
                 <li><a href="{{ url_for('add_box') }}" class="nav-chip add-chip">Añadir Caja</a></li>
+                <li><a href="{{ url_for('all_items') }}" class="nav-chip all-items-chip">Todos los Ítems</a></li> {# NUEVO ENLACE #}
                 <li><a href="{{ url_for('manage_locations') }}" class="nav-chip location-chip">Ubicaciones</a></li>
                 <li><a href="{{ url_for('manage_tags') }}" class="nav-chip tag-chip">Etiquetas</a></li>
                 <li>
