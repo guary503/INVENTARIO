@@ -1,28 +1,28 @@
-# AI Assistant Rules for Home Inventory Manager (Web)
+# Reglas del Asistente de IA para el Gestor de Inventario del Hogar (Web)
 
-This document outlines the core technologies and guidelines for developing the web version of the Home Inventory Manager application.
+Este documento describe las tecnologías principales y las directrices para el desarrollo de la versión web de la aplicación Gestor de Inventario del Hogar.
 
-## Tech Stack Overview
+## Resumen de la Pila Tecnológica
 
-*   **Backend Language:** Python
-*   **Web Framework:** Flask
-*   **Templating Engine:** Jinja2
-*   **Database:** SQLite (local file-based database)
-*   **Frontend Styling Framework:** Pico.css
-*   **Custom Styling:** Pure CSS (in `static/css/`)
-*   **Frontend Interactivity:** Vanilla JavaScript (in `static/js/`)
-*   **Image Processing:** Pillow (Python Imaging Library)
-*   **QR Code Generation:** `qrcode` Python library
-*   **Dependency Management:** `pip` and `requirements.txt`
+*   **Lenguaje Backend:** Python
+*   **Framework Web:** Flask
+*   **Motor de Plantillas:** Jinja2
+*   **Base de Datos:** SQLite (base de datos local basada en archivos)
+*   **Framework de Estilos Frontend:** Pico.css
+*   **Estilos Personalizados:** CSS puro (en `static/css/`)
+*   **Interactividad Frontend:** JavaScript Vanilla (en `static/js/`)
+*   **Procesamiento de Imágenes:** Librería Pillow (Python Imaging Library)
+*   **Generación de Códigos QR:** Librería `qrcode` de Python
+*   **Gestión de Dependencias:** `pip` y `requirements.txt`
 
-## Library Usage Guidelines
+## Directrices de Uso de Librerías
 
-*   **Flask:** Use Flask for all backend routing, request handling, and data processing.
-*   **Jinja2:** All dynamic HTML content should be rendered using Jinja2 templates.
-*   **Pico.css:** Leverage Pico.css for basic responsive layouts, typography, and common UI elements (buttons, forms, tables).
-*   **Custom CSS:** For styling beyond what Pico.css provides, or for specific branding/theming, use custom CSS files in `static/css/`. Prioritize overriding Pico.css variables or classes where possible.
-*   **Vanilla JavaScript:** Implement all frontend interactivity (e.g., dynamic form behavior, camera access, modal logic, dark mode toggle, toast notifications) using vanilla JavaScript. Avoid adding large frontend frameworks unless explicitly requested.
-*   **Pillow:** Use the Pillow library for any image manipulation tasks, such as resizing or format conversion, before storing images.
-*   **`qrcode`:** Utilize the `qrcode` library for generating QR codes based on box or item data.
-*   **SQLite:** Interact with the SQLite database using Python's built-in `sqlite3` module or a lightweight ORM if one is introduced.
-*   **Toasts:** The application already has a custom toast notification system implemented in `templates/base.html`. Use the `showToast()` JavaScript function for all user feedback.
+*   **Flask:** Utiliza Flask para todo el enrutamiento del backend, manejo de solicitudes y procesamiento de datos.
+*   **Jinja2:** Todo el contenido HTML dinámico debe ser renderizado usando plantillas Jinja2.
+*   **Pico.css:** Aprovecha Pico.css para diseños responsivos básicos, tipografía y elementos comunes de la interfaz de usuario (botones, formularios, tablas).
+*   **CSS Personalizado:** Para estilos que van más allá de lo que Pico.css proporciona, o para branding/temas específicos, utiliza archivos CSS personalizados en `static/css/`. Prioriza la sobrescritura de variables o clases de Pico.css cuando sea posible.
+*   **JavaScript Vanilla:** Implementa toda la interactividad del frontend (por ejemplo, comportamiento dinámico de formularios, acceso a la cámara, lógica de modales, alternancia de modo oscuro, notificaciones toast) usando JavaScript vanilla. Evita añadir grandes frameworks de frontend a menos que se solicite explícitamente.
+*   **Pillow:** Usa la librería Pillow para cualquier tarea de manipulación de imágenes, como redimensionar o convertir formatos, antes de almacenar las imágenes.
+*   **`qrcode`:** Utiliza la librería `qrcode` para generar códigos QR basados en datos de cajas o ítems.
+*   **SQLite:** Interactúa con la base de datos SQLite usando el módulo `sqlite3` incorporado de Python o un ORM ligero si se introduce uno.
+*   **Toasts:** La aplicación ya tiene un sistema de notificación toast personalizado implementado en `templates/base.html`. Usa la función JavaScript `showToast()` para toda la retroalimentación al usuario.
