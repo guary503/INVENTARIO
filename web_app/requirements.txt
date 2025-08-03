@@ -1,6 +1,6 @@
 Flask
 psycopg2-binary
-supabase-py
-Werkzeug
-Jinja2
+Pillow
+qrcode
+supabase
 python-dotenv
