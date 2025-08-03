@@ -26,6 +26,11 @@
         </select>
         <small>Mantén Ctrl (o Cmd en Mac) para seleccionar múltiples tags.</small>
 
+        <div class="grid" style="margin-top: 1em;">
+            <input type="text" id="new_tag_name" placeholder="Añadir nueva etiqueta">
+            <button type="button" id="add-new-tag-button">Añadir Etiqueta</button>
+        </div>
+
         <label for="image">Imagen</label>
         {% if item and item.image_path %}
             <p>Imagen actual:</p>
@@ -203,6 +208,54 @@ document.addEventListener('DOMContentLoaded', function() {
             // o mostrar un mensaje de error más específico.
         }
     });
+});
+
+// Lógica para añadir nueva etiqueta desde item_form
+document.addEventListener('DOMContentLoaded', function() {
+    const addNewTagButton = document.getElementById('add-new-tag-button');
+    const newTagNameInput = document.getElementById('new_tag_name');
+    const tagsSelect = document.getElementById('tags');
+
+    if (addNewTagButton) {
+        addNewTagButton.addEventListener('click', async () => {
+            const tagName = newTagNameInput.value.trim();
+            if (!tagName) {
+                showToast('El nombre de la etiqueta no puede estar vacío.', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/add_tag', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest' // Indicar que es una solicitud AJAX
+                    },
+                    body: JSON.stringify({ name: tagName })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast(`Etiqueta "${data.name}" añadida.`, 'success');
+                    // Añadir la nueva opción al select
+                    const newOption = document.createElement('option');
+                    newOption.value = data.id;
+                    newOption.textContent = data.name;
+                    newOption.selected = true; // Seleccionar la nueva etiqueta
+                    tagsSelect.appendChild(newOption);
+                    newTagNameInput.value = ''; // Limpiar el campo de entrada
+                    // Para asegurar que el select se actualice visualmente, especialmente si es un select personalizado
+                    // Para un select nativo, esto suele ser suficiente.
+                } else {
+                    showToast(data.error || 'Error al añadir etiqueta.', 'error');
+                }
+            } catch (error) {
+                console.error('Error al añadir etiqueta:', error);
+                showToast('Error de conexión o del servidor al añadir etiqueta.', 'error');
+            }
+        });
+    }
 });
 </script>
 {% endblock %}

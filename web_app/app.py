@@ -416,6 +416,31 @@ def manage_tags():
     tags = query_db('SELECT * FROM tags ORDER BY name')
     return render_template('manage_list.html', items=tags, item_type='Etiqueta')
 
+# API Endpoint para añadir una nueva etiqueta desde el formulario de ítem
+@app.route('/api/add_tag', methods=['POST'])
+def api_add_tag():
+    # Verificar si la solicitud es AJAX
+    if request.headers.get('X-Requested-With') != 'XMLHttpRequest':
+        return jsonify({'error': 'Solicitud no válida.'}), 400
+
+    data = request.get_json()
+    name = data.get('name', '').strip()
+
+    if not name:
+        return jsonify({'error': 'El nombre de la etiqueta es requerido.'}), 400
+
+    try:
+        cursor = get_db().cursor()
+        cursor.execute('INSERT INTO tags (name) VALUES (?)', (name,))
+        new_tag_id = cursor.lastrowid
+        get_db().commit()
+        return jsonify({'success': True, 'id': new_tag_id, 'name': name})
+    except sqlite3.IntegrityError:
+        return jsonify({'error': 'Ya existe una etiqueta con ese nombre.'}), 409 # 409 Conflict
+    except Exception as e:
+        return jsonify({'error': f'Error interno del servidor: {e}'}), 500
+
+
 @app.route('/uploads/<filename>')
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
