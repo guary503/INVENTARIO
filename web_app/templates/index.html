@@ -88,6 +88,23 @@ function closeModal() {
 document.getElementById('modal-close').onclick = closeModal;
 document.getElementById('modal-overlay').onclick = function(e) { if(e.target === this) closeModal(); };
 
+// Nuevas funciones para filtrar
+function filterByLocation(locationId) {
+    if (locationId) {
+        window.location.href = `{{ url_for('all_items') }}?location=${locationId}`;
+    } else {
+        showToast('Esta ubicación no tiene un ID asociado para filtrar.', 'info');
+    }
+}
+
+function filterByTag(tagId) {
+    if (tagId) {
+        window.location.href = `{{ url_for('all_items') }}?tag=${tagId}`;
+    } else {
+        showToast('Esta etiqueta no tiene un ID asociado para filtrar.', 'info');
+    }
+}
+
 // Click en caja para resumen
 Array.from(document.querySelectorAll('.box-item[data-box-id]')).forEach(box => {
   box.addEventListener('click', function() {
@@ -122,12 +139,25 @@ window.showItemDetails = function(itemId) { // Hacer global para inline onclick 
         html += `<img src='/uploads/${data.image_path}' alt='Imagen' style='max-width:100%;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.15);margin-bottom:1em;'>`;
       }
       html += `<p style='margin-bottom:0.5em;'>${data.description || '<span style=\'color:#b0b8c1\'>Sin descripción</span>'}</p>`;
+      
       if(data.tags && data.tags.length) {
-        html += `<div style='margin-bottom:0.5em;'><strong>Etiquetas:</strong> ` + data.tags.map(t => `<span style='background:var(--primary);color:#fff;padding:0.2em 0.6em;border-radius:12px;font-size:0.9em;margin-right:0.3em;'>${t}</span>`).join('') + `</div>`;
+        html += `<div style='margin-bottom:0.5em;'><strong>Etiquetas:</strong> `;
+        data.tags.forEach(tag => {
+          html += `<span onclick="filterByTag(${tag.id})" style='background:var(--primary);color:#fff;padding:0.2em 0.6em;border-radius:12px;font-size:0.9em;margin-right:0.3em;cursor:pointer;'>${tag.name}</span>`;
+        });
+        html += `</div>`;
       }
-      if(data.location) {
-        html += `<div style='margin-bottom:0.5em;'><strong>Ubicación:</strong> <span style='color:var(--primary);'>${data.location}</span></div>`;
+      
+      if(data.location_name) { // Usar location_name para mostrar
+        html += `<div style='margin-bottom:0.5em;'><strong>Ubicación:</strong> `;
+        if (data.location_id) { // Si hay un ID de ubicación, hacerlo clicable
+          html += `<span onclick="filterByLocation(${data.location_id})" style='color:var(--primary);cursor:pointer;'>${data.location_name}</span>`;
+        } else { // Si no hay ID, mostrar solo el nombre
+          html += `<span style='color:var(--primary);'>${data.location_name}</span>`;
+        }
+        html += `</div>`;
       }
+      
       html += `<button onclick="showBoxSummary(${data.box_id})" style="margin-top:1em;background:var(--primary);color:#fff;border:none;padding:0.5em 1em;border-radius:8px;cursor:pointer;width:auto;display:block;margin-left:auto;margin-right:auto;min-width:150px;">Volver al Resumen</button>`;
       showModal(html);
     });

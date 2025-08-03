@@ -550,13 +550,14 @@ def api_box_summary(box_id):
 
 @app.route('/api/item_details/<int:item_id>')
 def api_item_details(item_id):
-    item = query_db('SELECT i.id, i.name, i.description, i.quantity, i.image_path, i.box_id, COALESCE(l.name, b.location_text) AS location FROM items i JOIN boxes b ON i.box_id = b.id LEFT JOIN locations l ON b.location_id = l.id WHERE i.id = ?', (item_id,), one=True)
+    # Modificado para obtener location_id y los IDs de las etiquetas
+    item = query_db('SELECT i.id, i.name, i.description, i.quantity, i.image_path, i.box_id, COALESCE(l.name, b.location_text) AS location_name, l.id AS location_id FROM items i JOIN boxes b ON i.box_id = b.id LEFT JOIN locations l ON b.location_id = l.id WHERE i.id = ?', (item_id,), one=True)
     if not item:
         return jsonify({'error': 'Ítem no encontrado'}), 404
     
-    tags = query_db('SELECT t.name FROM tags t JOIN item_tags it ON t.id = it.tag_id WHERE it.item_id = ?', (item_id,))
-    item_tags = [tag['name'] for tag in tags]
+    # Modificado para obtener ID y nombre de las etiquetas
+    tags = query_db('SELECT t.id, t.name FROM tags t JOIN item_tags it ON t.id = it.tag_id WHERE it.item_id = ?', (item_id,))
     
     item_dict = dict(item)
-    item_dict['tags'] = item_tags
+    item_dict['tags'] = [dict(tag) for tag in tags] # Convertir a lista de diccionarios
     return jsonify(item_dict)
