@@ -1,28 +1,38 @@
-import psycopg2
-import os
-from flask import g, current_app
-
-# Asegúrate de que esta variable de entorno esté configurada en tu entorno de despliegue
-# Por ejemplo: DATABASE_URL="postgresql://postgres:your_password@db.your_supabase_project_id.supabase.co:5432/postgres"
-DATABASE_URL = os.environ.get("DATABASE_URL")
+import sqlite3
+from flask import current_app, g
+import click
+from flask.cli import with_appcontext
 
 def get_db():
+    """Establece una conexión a la base de datos SQLite."""
     if 'db' not in g:
-        g.db = psycopg2.connect(DATABASE_URL)
+        g.db = sqlite3.connect(
+            current_app.config['DATABASE_PATH'],
+            detect_types=sqlite3.PARSE_DECLTYPES
+        )
+        g.db.row_factory = sqlite3.Row # Permite acceder a las columnas por nombre
     return g.db
 
 def close_db(e=None):
+    """Cierra la conexión a la base de datos si existe."""
     db = g.pop('db', None)
     if db is not None:
         db.close()
 
-def query_db(query, args=(), one=False):
+def init_db():
+    """Inicializa la base de datos desde el esquema SQL."""
     db = get_db()
-    cur = db.cursor(cursor_factory=psycopg2.extras.DictCursor) # Para acceder a columnas por nombre
-    cur.execute(query, args)
-    rv = cur.fetchall()
-    cur.close()
-    return (rv[0] if rv else None) if one else rv
+    with current_app.open_resource('schema.sql') as f:
+        db.executescript(f.read().decode('utf8'))
+
+@click.command('init-db')
+@with_appcontext
+def init_db_command():
+    """Comando CLI para inicializar la base de datos."""
+    init_db()
+    click.echo('Initialized the database.')
 
 def init_app(app):
+    """Registra funciones de base de datos con la aplicación Flask."""
     app.teardown_appcontext(close_db)
+    app.cli.add_command(init_db_command)
