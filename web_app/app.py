@@ -247,7 +247,8 @@ def edit_item(item_id):
         flash('Ítem no encontrado.', 'error')
         return redirect(url_for('index'))
 
-    box = query_db('SELECT * FROM boxes WHERE id = ?', (item['box_id']), one=True)
+    # CORRECCIÓN: Asegurarse de que (item['box_id'],) sea una tupla de un solo elemento
+    box = query_db('SELECT * FROM boxes WHERE id = ?', (item['box_id'],), one=True)
     if not box:
         flash('Caja asociada al ítem no encontrada.', 'error')
         return redirect(url_for('index'))
