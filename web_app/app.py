@@ -56,7 +56,7 @@ def index():
     locations = query_db('SELECT * FROM locations ORDER BY name')
     
     return render_template('index.html', boxes=boxes, locations=locations, 
-                           selected_location=int(selected_location) if selected_location else '', 
+                           selected_location=int(selected_location) if selected_location.isdigit() else '', 
                            search_query=search_query, current_view=current_view)
 
 @app.route('/add_box', methods=('GET', 'POST'))
@@ -66,18 +66,34 @@ def add_box():
         name = request.form['name']
         description = request.form['description']
         location_id = request.form['location_id']
-        location_text = request.form['location_text'] if location_id == 'other' else None
+        location_text = request.form['location_text'].strip() if location_id == 'other' else None
 
         if not name:
             flash('El nombre de la caja es requerido.', 'error')
         else:
             try:
-                if location_id == 'other':
-                    query_db('INSERT INTO boxes (name, description, location_text) VALUES (?, ?, ?)',
-                             (name, description, location_text))
+                final_location_id = None
+                final_location_text = None
+
+                if location_id == 'other' and location_text:
+                    # Buscar si la ubicación personalizada ya existe
+                    existing_location = query_db('SELECT id FROM locations WHERE name = ?', (location_text,), one=True)
+                    if existing_location:
+                        final_location_id = existing_location['id']
+                    else:
+                        # Si no existe, insertarla como nueva ubicación
+                        cursor = get_db().cursor()
+                        cursor.execute('INSERT INTO locations (name) VALUES (?)', (location_text,))
+                        final_location_id = cursor.lastrowid
+                        get_db().commit() # Commit inmediato para la nueva ubicación
+                        flash(f'Nueva ubicación "{location_text}" añadida.', 'info')
+                elif location_id and location_id != 'other':
+                    final_location_id = location_id
                 else:
-                    query_db('INSERT INTO boxes (name, description, location_id) VALUES (?, ?, ?)',
-                             (name, description, location_id if location_id else None))
+                    final_location_text = location_text # Si 'other' pero sin texto, o si no se selecciona nada
+
+                query_db('INSERT INTO boxes (name, description, location_id, location_text) VALUES (?, ?, ?, ?)',
+                         (name, description, final_location_id, final_location_text))
                 get_db().commit()
                 flash('Caja añadida exitosamente!', 'success')
                 return redirect(url_for('index'))
@@ -102,18 +118,32 @@ def edit_box(box_id):
         name = request.form['name']
         description = request.form['description']
         location_id = request.form['location_id']
-        location_text = request.form['location_text'] if location_id == 'other' else None
+        location_text = request.form['location_text'].strip() if location_id == 'other' else None
 
         if not name:
             flash('El nombre de la caja es requerido.', 'error')
         else:
             try:
-                if location_id == 'other':
-                    query_db('UPDATE boxes SET name = ?, description = ?, location_id = NULL, location_text = ? WHERE id = ?',
-                             (name, description, location_text, box_id))
+                final_location_id = None
+                final_location_text = None
+
+                if location_id == 'other' and location_text:
+                    existing_location = query_db('SELECT id FROM locations WHERE name = ?', (location_text,), one=True)
+                    if existing_location:
+                        final_location_id = existing_location['id']
+                    else:
+                        cursor = get_db().cursor()
+                        cursor.execute('INSERT INTO locations (name) VALUES (?)', (location_text,))
+                        final_location_id = cursor.lastrowid
+                        get_db().commit()
+                        flash(f'Nueva ubicación "{location_text}" añadida.', 'info')
+                elif location_id and location_id != 'other':
+                    final_location_id = location_id
                 else:
-                    query_db('UPDATE boxes SET name = ?, description = ?, location_id = ?, location_text = NULL WHERE id = ?',
-                             (name, description, location_id if location_id else None, box_id))
+                    final_location_text = location_text
+
+                query_db('UPDATE boxes SET name = ?, description = ?, location_id = ?, location_text = ? WHERE id = ?',
+                         (name, description, final_location_id, final_location_text, box_id))
                 get_db().commit()
                 flash('Caja actualizada exitosamente!', 'success')
                 return redirect(url_for('index'))
@@ -456,6 +486,7 @@ def api_add_tag():
     except Exception as e:
         return jsonify({'error': f'Error interno del servidor: {e}'}), 500
 
+
 # NUEVA RUTA: Listar todos los ítems
 @app.route('/all_items')
 def all_items():
@@ -498,8 +529,8 @@ def all_items():
         item['tags_list'] = [t['name'] for t in item_tags]
 
     return render_template('all_items.html', items=items, locations=locations, tags=tags,
-                           selected_location=int(selected_location) if selected_location else '',
-                           selected_tag=int(selected_tag) if selected_tag else '',
+                           selected_location=int(selected_location) if selected_location.isdigit() else '',
+                           selected_tag=int(selected_tag) if selected_tag.isdigit() else '',
                            search_query=search_query, current_view=current_view)
 
 
