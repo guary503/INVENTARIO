@@ -14,4 +14,4 @@ REM Ejecuta la aplicacion Flask
 python app.py
 
 REM Opcional: Mantener la ventana abierta despues de ejecutar (descomentar si es necesario)
-REM pause
+pause
