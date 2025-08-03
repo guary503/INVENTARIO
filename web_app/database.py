@@ -1,52 +1,28 @@
-import sqlite3
+import psycopg2
 import os
+from flask import g, current_app
 
-DATABASE = 'data/inventory.db'
-SCHEMA_FILE = 'web_app/schema.sql'
+# Asegúrate de que esta variable de entorno esté configurada en tu entorno de despliegue
+# Por ejemplo: DATABASE_URL="postgresql://postgres:your_password@db.your_supabase_project_id.supabase.co:5432/postgres"
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
 def get_db():
-    db = getattr(g, '_database', None)
-    if db is None:
-        db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), DATABASE)
-        db = g._database = sqlite3.connect(db_path)
-        db.row_factory = sqlite3.Row
-    return db
+    if 'db' not in g:
+        g.db = psycopg2.connect(DATABASE_URL)
+    return g.db
 
 def close_db(e=None):
-    db = getattr(g, '_database', None)
+    db = g.pop('db', None)
     if db is not None:
         db.close()
 
-def init_db():
-    db = get_db()
-    cursor = db.cursor()
-
-    # Verificar si la tabla 'boxes' existe
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='boxes';")
-    boxes_table_exists = cursor.fetchone()
-
-    if not boxes_table_exists:
-        # Si la tabla 'boxes' no existe, es la primera vez que se inicializa la DB
-        with open(SCHEMA_FILE, 'r') as f:
-            db.executescript(f.read())
-        print("Base de datos inicializada con el esquema completo.")
-    else:
-        # Si la tabla 'boxes' ya existe, verificar si necesita migración
-        cursor.execute("PRAGMA table_info(boxes);")
-        columns = [col[1] for col in cursor.fetchall()]
-        
-        if 'image_path' not in columns:
-            print("Realizando migración: Añadiendo columna 'image_path' a la tabla 'boxes'.")
-            db.execute("ALTER TABLE boxes ADD COLUMN image_path TEXT;")
-            db.commit()
-            print("Migración completada.")
-        else:
-            print("La base de datos ya está actualizada.")
-
-    db.commit()
-
 def query_db(query, args=(), one=False):
-    cur = get_db().execute(query, args)
+    db = get_db()
+    cur = db.cursor(cursor_factory=psycopg2.extras.DictCursor) # Para acceder a columnas por nombre
+    cur.execute(query, args)
     rv = cur.fetchall()
     cur.close()
     return (rv[0] if rv else None) if one else rv
+
+def init_app(app):
+    app.teardown_appcontext(close_db)

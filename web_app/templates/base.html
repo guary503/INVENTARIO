@@ -294,10 +294,16 @@
                 <li><a href="{{ url_for('index') }}" class="nav-chip home-chip">Inventario Hogar</a></li>
             </ul>
             <ul style="display: flex; align-items: center; gap: 1em; flex-wrap: wrap; justify-content: center;">
-                <li><a href="{{ url_for('add_box') }}" class="nav-chip add-chip">Añadir Caja</a></li>
-                <li><a href="{{ url_for('all_items') }}" class="nav-chip all-items-chip">Todos los Ítems</a></li> {# NUEVO ENLACE #}
-                <li><a href="{{ url_for('manage_locations') }}" class="nav-chip location-chip">Ubicaciones</a></li>
-                <li><a href="{{ url_for('manage_tags') }}" class="nav-chip tag-chip">Etiquetas</a></li>
+                {% if 'user_id' in session %}
+                    <li><a href="{{ url_for('add_box') }}" class="nav-chip add-chip">Añadir Caja</a></li>
+                    <li><a href="{{ url_for('all_items') }}" class="nav-chip all-items-chip">Todos los Ítems</a></li>
+                    <li><a href="{{ url_for('manage_locations') }}" class="nav-chip location-chip">Ubicaciones</a></li>
+                    <li><a href="{{ url_for('manage_tags') }}" class="nav-chip tag-chip">Etiquetas</a></li>
+                    <li><a href="{{ url_for('logout') }}" class="nav-chip secondary">Cerrar Sesión</a></li>
+                {% else %}
+                    <li><a href="{{ url_for('login') }}" class="nav-chip primary">Iniciar Sesión</a></li>
+                    <li><a href="{{ url_for('register') }}" class="nav-chip secondary">Registrarse</a></li>
+                {% endif %}
                 <li>
                     <button id="toggle-darkmode" aria-label="Modo noche/día" style="background: none; border: none; cursor: pointer; font-size: 1.5em; padding: 0 0.5em;">
                     <span id="darkmode-icon" style="vertical-align: middle;">🌙</span>
