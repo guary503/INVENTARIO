@@ -497,7 +497,8 @@ def all_items():
 
     query = """
         SELECT i.id, i.name, i.description, i.quantity, i.image_path, i.box_id,
-               b.name AS box_name, COALESCE(l.name, b.location_text) AS location_name
+               b.name AS box_name, COALESCE(l.name, b.location_text) AS location_name,
+               l.id AS location_id_from_db -- Obtener el ID de la ubicación para el filtro
         FROM items i
         JOIN boxes b ON i.box_id = b.id
         LEFT JOIN locations l ON b.location_id = l.id
@@ -509,24 +510,26 @@ def all_items():
         query += " AND (i.name LIKE ? OR i.description LIKE ? OR b.name LIKE ? OR COALESCE(l.name, b.location_text) LIKE ? OR i.id IN (SELECT item_id FROM item_tags WHERE tag_id IN (SELECT id FROM tags WHERE name LIKE ?)))"
         params.extend([f'%{search_query}%', f'%{search_query}%', f'%{search_query}%', f'%{search_query}%', f'%{search_query}%'])
 
-    if selected_location:
-        query += " AND (b.location_id = ? OR (b.location_id IS NULL AND b.location_text = (SELECT name FROM locations WHERE id = ?)))"
-        params.extend([selected_location, selected_location]) # Usar el ID de la ubicación
+    if selected_location and selected_location.isdigit(): # Asegurarse de que sea un dígito antes de usar como ID
+        query += " AND b.location_id = ?" # Simplificado para usar solo el ID de la ubicación
+        params.append(selected_location)
     
-    if selected_tag:
+    if selected_tag and selected_tag.isdigit(): # Asegurarse de que sea un dígito antes de usar como ID
         query += " AND i.id IN (SELECT item_id FROM item_tags WHERE tag_id = ?)"
         params.append(selected_tag)
 
     query += " ORDER BY i.name"
 
-    items = query_db(query, params)
-    locations = query_db('SELECT * FROM locations ORDER BY name')
-    tags = query_db('SELECT * FROM tags ORDER BY name')
-
-    # Para cada ítem, obtener sus etiquetas
-    for item in items:
+    raw_items = query_db(query, params)
+    items = []
+    for item_row in raw_items:
+        item = dict(item_row) # Convertir sqlite3.Row a un diccionario mutable
         item_tags = query_db('SELECT t.name FROM tags t JOIN item_tags it ON t.id = it.tag_id WHERE it.item_id = ?', (item['id'],))
         item['tags_list'] = [t['name'] for t in item_tags]
+        items.append(item)
+
+    locations = query_db('SELECT * FROM locations ORDER BY name')
+    tags = query_db('SELECT * FROM tags ORDER BY name')
 
     return render_template('all_items.html', items=items, locations=locations, tags=tags,
                            selected_location=int(selected_location) if selected_location.isdigit() else '',
