@@ -4,13 +4,23 @@ DROP TABLE IF EXISTS boxes;
 DROP TABLE IF EXISTS locations;
 DROP TABLE IF EXISTS tags;
 
+CREATE TABLE locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
 CREATE TABLE boxes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     description TEXT,
     location_id INTEGER,
     location_text TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    image_path TEXT, -- Nueva columna para la imagen de la caja
     FOREIGN KEY (location_id) REFERENCES locations (id)
 );
 
@@ -19,22 +29,10 @@ CREATE TABLE items (
     box_id INTEGER NOT NULL,
     name TEXT NOT NULL,
     description TEXT,
-    quantity INTEGER NOT NULL,
+    quantity INTEGER,
     image_path TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (box_id) REFERENCES boxes (id) ON DELETE CASCADE
-);
-
-CREATE TABLE locations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE tags (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    FOREIGN KEY (box_id) REFERENCES boxes (id) ON DELETE CASCADE,
+    UNIQUE (box_id, name) -- Asegura que el nombre del ítem sea único dentro de una caja
 );
 
 CREATE TABLE item_tags (

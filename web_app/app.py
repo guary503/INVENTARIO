@@ -9,8 +9,7 @@ app.config['SECRET_KEY'] = 'tu_clave_secreta_aqui' # ¡Cambia esto por una clave
 app.config['DEBUG'] = True # Activado para depuración. ¡Desactívalo en producción!
 
 # Calcular UPLOAD_FOLDER relativo a la raíz del proyecto
-project_root = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.dirname(project_root)
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 app.config['UPLOAD_FOLDER'] = os.path.join(project_root, 'data', 'images')
 
 # Asegurarse de que la carpeta de subida de imágenes exista
@@ -33,7 +32,7 @@ def index():
     current_view = request.args.get('view', 'grid') # Default view is 'grid'
 
     query = """
-        SELECT b.id, b.name, b.description, 
+        SELECT b.id, b.name, b.description, b.image_path,
                COALESCE(l.name, b.location_text) AS location_name
         FROM boxes b
         LEFT JOIN locations l ON b.location_id = l.id
@@ -67,6 +66,8 @@ def add_box():
         description = request.form['description']
         location_id = request.form['location_id']
         location_text = request.form['location_text'].strip() if location_id == 'other' else None
+        image_file = request.files.get('image') # Obtener el archivo de imagen
+        filename = None
 
         if not name:
             flash('El nombre de la caja es requerido.', 'error')
@@ -92,8 +93,14 @@ def add_box():
                 else:
                     final_location_text = location_text # Si 'other' pero sin texto, o si no se selecciona nada
 
-                query_db('INSERT INTO boxes (name, description, location_id, location_text) VALUES (?, ?, ?, ?)',
-                         (name, description, final_location_id, final_location_text))
+                # Manejar la subida de la imagen
+                if image_file and image_file.filename:
+                    filename = secure_filename(image_file.filename)
+                    image_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                    image_file.save(image_path)
+
+                query_db('INSERT INTO boxes (name, description, location_id, location_text, image_path) VALUES (?, ?, ?, ?, ?)',
+                         (name, description, final_location_id, final_location_text, filename))
                 get_db().commit()
                 flash('Caja añadida exitosamente!', 'success')
                 return redirect(url_for('index'))
@@ -119,6 +126,11 @@ def edit_box(box_id):
         description = request.form['description']
         location_id = request.form['location_id']
         location_text = request.form['location_text'].strip() if location_id == 'other' else None
+        remove_image = 'remove_image' in request.form # Verificar si se marcó la casilla de eliminar imagen
+        image_file = request.files.get('image') # Obtener el nuevo archivo de imagen
+        
+        current_image_path = box['image_path'] # Ruta de la imagen actual en la DB
+        new_image_filename = None
 
         if not name:
             flash('El nombre de la caja es requerido.', 'error')
@@ -142,8 +154,28 @@ def edit_box(box_id):
                 else:
                     final_location_text = location_text
 
-                query_db('UPDATE boxes SET name = ?, description = ?, location_id = ?, location_text = ? WHERE id = ?',
-                         (name, description, final_location_id, final_location_text, box_id))
+                # Lógica para manejar la imagen
+                if remove_image and current_image_path:
+                    # Eliminar la imagen actual si se marcó la casilla
+                    old_image_full_path = os.path.join(app.config['UPLOAD_FOLDER'], current_image_path)
+                    if os.path.exists(old_image_full_path):
+                        os.remove(old_image_full_path)
+                    current_image_path = None # Resetear la ruta en la DB
+
+                if image_file and image_file.filename:
+                    # Si se sube una nueva imagen, eliminar la anterior (si existe)
+                    if current_image_path: # Si aún hay una imagen (no se eliminó antes)
+                        old_image_full_path = os.path.join(app.config['UPLOAD_FOLDER'], current_image_path)
+                        if os.path.exists(old_image_full_path):
+                            os.remove(old_image_full_path)
+                    
+                    new_image_filename = secure_filename(image_file.filename)
+                    image_full_path = os.path.join(app.config['UPLOAD_FOLDER'], new_image_filename)
+                    image_file.save(image_full_path)
+                    current_image_path = new_image_filename # Actualizar la ruta en la DB
+
+                query_db('UPDATE boxes SET name = ?, description = ?, location_id = ?, location_text = ?, image_path = ? WHERE id = ?',
+                         (name, description, final_location_id, final_location_text, current_image_path, box_id))
                 get_db().commit()
                 flash('Caja actualizada exitosamente!', 'success')
                 return redirect(url_for('index'))
@@ -166,6 +198,12 @@ def delete_box(box_id):
         flash('Caja no encontrada.', 'error')
     else:
         try:
+            # Eliminar imagen de la caja si existe
+            if box['image_path']:
+                box_image_path = os.path.join(app.config['UPLOAD_FOLDER'], box['image_path'])
+                if os.path.exists(box_image_path):
+                    os.remove(box_image_path)
+
             # Eliminar imágenes de los ítems de esta caja
             items_in_box = query_db('SELECT image_path FROM items WHERE box_id = ? AND image_path IS NOT NULL', (box_id,))
             for item in items_in_box:
@@ -183,7 +221,7 @@ def delete_box(box_id):
 
 @app.route('/box/<int:box_id>')
 def box_detail(box_id):
-    box = query_db('SELECT b.id, b.name, b.description, COALESCE(l.name, b.location_text) AS location_name FROM boxes b LEFT JOIN locations l ON b.location_id = l.id WHERE b.id = ?', (box_id,), one=True)
+    box = query_db('SELECT b.id, b.name, b.description, b.image_path, COALESCE(l.name, b.location_text) AS location_name FROM boxes b LEFT JOIN locations l ON b.location_id = l.id WHERE b.id = ?', (box_id,), one=True)
     if not box:
         flash('Caja no encontrada.', 'error')
         return redirect(url_for('index'))
@@ -544,7 +582,7 @@ def uploaded_file(filename):
 # API Endpoints para el modal
 @app.route('/api/box_summary/<int:box_id>')
 def api_box_summary(box_id):
-    box = query_db('SELECT b.id, b.name, b.description, COALESCE(l.name, b.location_text) AS location FROM boxes b LEFT JOIN locations l ON b.location_id = l.id WHERE b.id = ?', (box_id,), one=True)
+    box = query_db('SELECT b.id, b.name, b.description, b.image_path, COALESCE(l.name, b.location_text) AS location FROM boxes b LEFT JOIN locations l ON b.location_id = l.id WHERE b.id = ?', (box_id,), one=True)
     if not box:
         return jsonify({'error': 'Caja no encontrada'}), 404
     

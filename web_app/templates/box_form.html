@@ -5,7 +5,7 @@
 {% block content %}
     <h2>{% if box_id %}Editar Caja{% else %}Añadir Nueva Caja{% endif %}</h2>
 
-    <form method="POST">
+    <form method="POST" enctype="multipart/form-data" id="box-form"> {# Añadido ID y enctype #}
         <label for="name">Nombre de la Caja *</label>
         <input type="text" id="name" name="name" value="{{ box.name if box else '' }}" required>
 
@@ -28,6 +28,26 @@
             <input type="text" id="location_text" name="location_text" value="{{ box.location_text if box else '' }}">
         </div>
 
+        <label for="image">Imagen de la Caja</label>
+        {% if box and box.image_path %}
+            <p>Imagen actual:</p>
+            <img src="{{ url_for('uploaded_file', filename=box.image_path) }}" alt="Imagen actual de la caja" class="item-image-detail">
+            <label>
+                <input type="checkbox" name="remove_image" value="yes"> Eliminar imagen actual al guardar
+            </label>
+            <hr>
+            <label for="image">Reemplazar/Añadir nueva imagen:</label>
+        {% endif %}
+
+        <div class="camera-container">
+            <button type="button" id="start-camera-box" class="secondary" style="display:none;">Usar Cámara</button>
+            <button type="button" id="capture-photo-box" style="display: none;">Tomar Foto</button>
+            <video id="camera-preview-box" autoplay playsinline></video>
+            <div id="camera-error-box" style="color: #dc3545; margin-top: 0.5em; display:none;"></div>
+        </div>
+
+        <input type="file" id="image" name="image" accept="image/*" capture="environment">
+
         <div class="form-actions">
             <button type="submit">{% if box_id %}Guardar Cambios{% else %}Añadir Caja{% endif %}</button>
             <a href="{{ url_for('index') }}" role="button" class="secondary">Cancelar</a>
@@ -45,6 +65,60 @@
             const locationSelect = document.getElementById('location_id');
             const otherDiv = document.getElementById('other_location_div');
             otherDiv.style.display = locationSelect.value === 'other' ? 'block' : 'none';
+        });
+
+        // Lógica de la cámara para el formulario de caja
+        function isCameraSupported() {
+            return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const startButton = document.getElementById('start-camera-box');
+            const captureButton = document.getElementById('capture-photo-box');
+            const video = document.getElementById('camera-preview-box');
+            const fileInput = document.getElementById('image');
+            const errorDiv = document.getElementById('camera-error-box');
+
+            if (isCameraSupported() && startButton) {
+                startButton.style.display = ''; // Mostrar el botón de cámara si es compatible
+            }
+
+            if (startButton && video) {
+                startButton.addEventListener('click', async () => {
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                        video.srcObject = stream;
+                        video.style.display = 'block';
+                        startButton.style.display = 'none';
+                        captureButton.style.display = 'block';
+                        errorDiv.style.display = 'none';
+                    } catch (err) {
+                        console.error("Error al acceder a la cámara:", err);
+                        errorDiv.textContent = "No se pudo acceder a la cámara. Por favor, revisa los permisos o usa el selector de archivos.";
+                        errorDiv.style.display = 'block';
+                    }
+                });
+
+                captureButton.addEventListener('click', () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    canvas.getContext('2d').drawImage(video, 0, 0);
+
+                    canvas.toBlob((blob) => {
+                        const file = new File([blob], "camera-photo-box.jpg", { type: "image/jpeg" });
+                        const dataTransfer = new DataTransfer();
+                        dataTransfer.items.add(file);
+                        fileInput.files = dataTransfer.files;
+
+                        // Detener la cámara
+                        video.srcObject.getTracks().forEach(track => track.stop());
+                        video.style.display = 'none';
+                        captureButton.style.display = 'none';
+                        startButton.style.display = '';
+                    }, 'image/jpeg');
+                });
+            }
         });
     </script>
 {% endblock %}

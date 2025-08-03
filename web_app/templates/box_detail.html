@@ -7,6 +7,9 @@
         <h2>{{ box.name }}</h2>
         <p>{{ box.description }}</p>
         <p><small>Ubicación: {{ box.location_name }}</small></p>
+        {% if box.image_path %}
+            <img src="{{ url_for('uploaded_file', filename=box.image_path) }}" alt="Imagen de la caja" class="item-image-detail" style="max-width: 200px; margin-top: 1em;">
+        {% endif %}
         
         <div class="form-actions">
             <a href="{{ url_for('edit_box', box_id=box.id) }}" role="button">Editar Caja</a>
